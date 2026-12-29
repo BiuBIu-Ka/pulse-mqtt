@@ -1,0 +1,23 @@
+node_modules/
+dist/
+src-tauri/target/
+src-tauri/gen/
+*.log
+screens/
+*.local
+.env
+release/
+
+# Local settings and credentials
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+*.crt
+*.csr
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

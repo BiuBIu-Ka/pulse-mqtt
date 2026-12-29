@@ -1,0 +1,37 @@
+{
+  "name": "pulse-mqtt",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 1420 --strictPort",
+    "build": "vue-tsc --noEmit && vite build",
+    "tauri": "tauri",
+    "test": "node --experimental-strip-types --test tests/model.test.mjs",
+    "test:desktop": "node tests/desktop.mjs",
+    "test:screens": "node tests/screens.mjs",
+    "package": "tauri build"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.3.0",
+    "lucide-vue-next": "^0.468.0",
+    "vue": "^3.5.13"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.3.0",
+    "@vitejs/plugin-vue": "^5.2.1",
+    "aedes": "0.51.3",
+    "mqtt-packet": "^9.0.2",
+    "playwright-core": "^1.51.0",
+    "prettier": "^3.10.3",
+    "typescript": "~5.7.3",
+    "vite": "^6.1.0",
+    "vue-tsc": "^2.2.0",
+    "ws": "^8.23.4"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/BiuBIu-Ka/pulse-mqtt.git"
+  }
+}
