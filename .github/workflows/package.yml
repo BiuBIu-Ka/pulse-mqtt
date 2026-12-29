@@ -16,7 +16,7 @@ jobs:
             bundles: nsis,msi
           - os: ubuntu-22.04
             bundles: deb,appimage
-          - os: macos-latest
+          - os: macos-26-intel
             bundles: dmg
             target: universal-apple-darwin
     runs-on: ${{ matrix.os }}
