@@ -2,7 +2,7 @@
 
 <h1 align="center">Pulse MQTT</h1>
 
-<p align="center">一个中文桌面 MQTT 调试工具，适合设备联调、消息回放和定时测试。</p>
+<p align="center">一个多语言桌面 MQTT 调试工具，适合设备联调、消息回放和定时测试。</p>
 
 <p align="center">
   <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-2563eb"></a>
@@ -14,7 +14,18 @@
 
 ![Windows 桌面实测，订阅 pulse/# 并查看 pulse/status 收发记录](docs/images/workspace.png)
 
+## 新版工作区
+
+在左下角选择中文、English、日本語或 한국어。发布区的 **+** 会为当前连接新建独立草稿，切换标签会保留主题、正文、格式、QoS 和 Retain。定时任务使用启动时的消息副本。
+
+打开「定时任务」查看提交次数、失败次数、累计正文大小和上次及下次提交时间。连续相同的消息显示重复次数，其他记录插入后重新计数。例如 A、A、B、A 显示为 A ×2、B、A。
+
+高频调试时，客户端约每 120 毫秒拉取一批记录。待显示队列最多容纳 512 条或约 2 MiB，超限时跳过较早的显示记录并提示数量。历史最多保留 1,000 行，同时受正文容量限制。任务统计独立于显示队列。
+
 ## 获取应用
+
+[下载已发布的稳定版](https://github.com/BiuBIu-Ka/pulse-mqtt/releases/latest)。以上新版功能请使用 main 分支最新构建，首版 v0.1.0 不包含这些功能。
+
 
 从 [GitHub Actions](https://github.com/BiuBIu-Ka/pulse-mqtt/actions/workflows/package.yml) 选择成功的构建，在 **Artifacts** 下下载对应平台的压缩包。下载构建产物需要登录 GitHub。也可以[从源码构建](#开发与打包)。
 

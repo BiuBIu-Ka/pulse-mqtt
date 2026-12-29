@@ -24,3 +24,41 @@ test("publish validates payloads, QoS and topic", () => {
   assert.deepEqual(clean({ ...m, name: "example", target: "other" }), m);
   assert.equal(clean({ ...m, format: "HEX", body: "01 ff" }).body, "01 ff");
 });
+
+import { mergeHistory } from "../src/model.ts";
+test("only consecutive identical packets merge across batches", () => {
+  const row = (body, time) => ({
+    id: "a",
+    dir: "发",
+    time,
+    msg: { ...fresh(), body, topic: "demo" },
+  });
+  const a = row("A", 1),
+    b = row("B", 3);
+  const first = mergeHistory([], [a, row("A", 2)]);
+  const rows = mergeHistory(first, [b, row("A", 4)]);
+  assert.deepEqual(
+    rows.map((p) => [p.msg.body, p.count || 1]),
+    [
+      ["A", 1],
+      ["B", 1],
+      ["A", 2],
+    ],
+  );
+  for (const x of [
+    { dir: "收" },
+    { id: "b" },
+    { msg: { ...a.msg, qos: 2 } },
+    { msg: { ...a.msg, retain: true } },
+  ])
+    assert.equal(mergeHistory(first, [{ ...a, ...x }]).length, 2);
+  assert.equal(mergeHistory(first, [a], true).length, 2);
+  assert.equal(mergeHistory([], Array(100000).fill(a))[0].count, 100000);
+  assert.equal(
+    mergeHistory(
+      [],
+      Array.from({ length: 10000 }, (_, i) => row(String(i), i)),
+    ).length,
+    1000,
+  );
+});

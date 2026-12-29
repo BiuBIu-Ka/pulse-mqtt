@@ -116,6 +116,7 @@ struct Session {
 }
 #[derive(Default)]
 struct Data {
+    feed: Feed,
     sessions: HashMap<String, Session>,
     jobs: HashMap<String, Job>,
     seq: u64,
@@ -125,6 +126,12 @@ struct Data {
 pub struct Engine(Arc<Mutex<Data>>, Arc<tokio::sync::Notify>);
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Job {
+    #[serde(default)]
+    last_sent: u64,
+    #[serde(default)]
+    failures: u64,
+    #[serde(default)]
+    bytes_sent: u64,
     id: String,
     target: String,
     message: Message,
@@ -156,6 +163,7 @@ impl Job {
         Ok(())
     }
     fn advance(&mut self, time: u64) {
+        self.last_sent = time;
         self.sent += 1;
         if self.interval == 0 || self.limit > 0 && self.sent >= self.limit {
             self.reason = "已完成".into()
@@ -197,16 +205,61 @@ impl Data {
             match result {
                 Ok(()) => {
                     j.advance(time);
-                    out(app, &j.target, &j.message);
+                    j.bytes_sent += if j.message.format == "HEX" {
+                        j.message
+                            .body
+                            .bytes()
+                            .filter(|b| !b.is_ascii_whitespace())
+                            .count() as u64
+                            / 2
+                    } else {
+                        j.message.body.len() as u64
+                    };
+                    self.feed.push(&j.target, "发", &j.message);
                 }
-                Err(e) => j.reason = e,
+                Err(e) => {
+                    j.failures += 1;
+                    j.reason = e
+                }
             }
-            let _ = app.emit("job", &*j);
+            if !j.reason.is_empty() {
+                let _ = app.emit("job", &*j);
+            }
         }
     }
 }
-fn out(app: &AppHandle, id: &str, m: &Message) {
-    let _ = app.emit("packet", json!({"id":id,"dir":"发","time":now(),"msg":m}));
+#[derive(Default)]
+struct Feed {
+    packets: std::collections::VecDeque<Value>,
+    size: usize,
+    skipped: u64,
+}
+impl Feed {
+    fn push(&mut self, id: &str, dir: &str, m: &Message) {
+        let bytes = m.body.len() + m.topic.len() + id.len() + 128;
+        const MAX: usize = 2 * 1024 * 1024;
+        if bytes > MAX {
+            self.skipped += 1;
+            return;
+        }
+        while self.packets.len() >= 512 || self.size + bytes > MAX {
+            if let Some(v) = self.packets.pop_front() {
+                self.size -= v["size"].as_u64().unwrap() as usize;
+                self.skipped += 1;
+            }
+        }
+        self.size += bytes;
+        self.packets
+            .push_back(json!({"id":id,"dir":dir,"time":now(),"msg":m,"size":bytes}));
+    }
+}
+#[tauri::command]
+pub fn drain(e: State<Engine>) -> Value {
+    let mut d = e.0.lock().unwrap();
+    let feed = std::mem::take(&mut d.feed);
+    let progress:Vec<_>=d.jobs.values().filter(|j|j.reason.is_empty()).map(|j|json!({"id":j.id,"last_sent":j.last_sent,"sent":j.sent,"next":j.next,"bytes_sent":j.bytes_sent})).collect();
+    drop(d);
+    json!({"packets":feed.packets,"skipped":feed.skipped,"progress":progress})
 }
 pub fn run_clock(app: AppHandle, e: Engine) {
     tauri::async_runtime::spawn(async move {
@@ -264,20 +317,15 @@ pub fn task(app: AppHandle, e: State<Engine>, action: String, mut job: Job) -> R
     Ok(())
 }
 #[tauri::command]
-pub fn publish(
-    app: AppHandle,
-    e: State<Engine>,
-    id: String,
-    message: Message,
-) -> Result<(), String> {
-    let d = e.0.lock().unwrap();
+pub fn publish(e: State<Engine>, id: String, message: Message) -> Result<(), String> {
+    let mut d = e.0.lock().unwrap();
     let c = d
         .sessions
         .get(&id)
         .and_then(|s| s.client.as_ref())
         .ok_or("未连接")?;
     c.send(&message)?;
-    out(&app, &id, &message);
+    d.feed.push(&id, "发", &message);
     Ok(())
 }
 #[tauri::command]
@@ -358,7 +406,7 @@ pub async fn connect(app: AppHandle, e: State<'_, Engine>, profile: Profile) -> 
  Ok(Event::Incoming(Incoming::Publish(m)))=>{
  let topic=String::from_utf8_lossy(m.topic.as_ref());
  let (format,body)=match std::str::from_utf8(&m.payload){Ok(t) if !t.contains('\0')=>(if serde_json::from_str::<Value>(t).is_ok(){"JSON"}else{"Text"},t.to_owned()),_=>("HEX",hex::encode(&m.payload))};
- let _=app.emit("packet",json!({"id":p.id,"dir":"收","time":now(),"msg":{"topic":topic,"body":body,"format":format,"qos":m.qos as u8,"retain":m.retain}}));
+ engine.0.lock().unwrap().feed.push(&p.id,"收",&Message{topic:topic.into_owned(),body,format:format.into(),qos:m.qos as u8,retain:m.retain});
  },
  Ok(Event::Incoming(Incoming::SubAck(ack)))=>{
  for code in ack.return_codes {
@@ -417,6 +465,22 @@ mod tests {
  "id":"timer","target":"a","message":{"topic":"test/1","body":"01 ff","format":"HEX","qos":1,"retain":false},
  "interval":100,"limit":2,"at":0
  })).unwrap()
+    }
+    #[test]
+    fn bounded_feed_keeps_recent_rows() {
+        let mut f = Feed::default();
+        let mut m = job().message;
+        for n in 0..10000 {
+            m.body = n.to_string();
+            f.push("x", "发", &m)
+        }
+        assert_eq!(f.skipped, 9488);
+        assert_eq!(f.packets.len(), 512);
+        assert_eq!(f.packets.back().unwrap()["msg"]["body"], "9999");
+        m.body = "x".repeat(1024 * 1024);
+        f.push("x", "发", &m);
+        f.push("x", "发", &m);
+        assert_eq!(f.packets.len(), 1);
     }
     #[test]
     fn restart_skips_backlog() {

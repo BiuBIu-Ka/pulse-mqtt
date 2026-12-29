@@ -2,7 +2,7 @@
 
 [简体中文](README.md) · [Build artifacts](https://github.com/BiuBIu-Ka/pulse-mqtt/actions/workflows/package.yml) · [MIT License](LICENSE)
 
-Pulse MQTT is a desktop client for MQTT device testing. The interface is in Simplified Chinese. It supports MQTT 3.1.1 and 5.0 over TCP, TLS, WebSocket and secure WebSocket.
+Pulse MQTT is a desktop client for MQTT device testing. The main branch supports Simplified Chinese, English, Japanese and Korean. Switch languages in the sidebar. The v0.1.0 release is Chinese only. It supports MQTT 3.1.1 and 5.0 over TCP, TLS, WebSocket and secure WebSocket.
 
 ![Live MQTT messages and the publish editor](docs/images/workspace.png)
 

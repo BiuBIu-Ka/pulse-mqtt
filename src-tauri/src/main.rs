@@ -2,6 +2,14 @@
 mod engine;
 use engine::*;
 use tauri::{menu::MenuBuilder, tray::TrayIconBuilder, Manager};
+struct TrayLabels([tauri::menu::MenuItem<tauri::Wry>; 3]);
+#[tauri::command]
+fn language(items: tauri::State<TrayLabels>, labels: [String; 3]) -> Result<(), String> {
+    for (item, label) in items.0.iter().zip(labels) {
+        item.set_text(label).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
 fn main() {
     let _ = rustls::crypto::ring::default_provider().install_default();
     tauri::Builder::default()
@@ -13,6 +21,10 @@ fn main() {
                 .separator()
                 .text("exit", "退出 Pulse MQTT")
                 .build()?;
+            app.manage(TrayLabels(
+                ["show", "pause", "exit"]
+                    .map(|id| menu.get(id).unwrap().as_menuitem().unwrap().clone()),
+            ));
             TrayIconBuilder::new()
                 .icon(app.default_window_icon().unwrap().clone())
                 .menu(&menu)
@@ -40,6 +52,8 @@ fn main() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            language,
+            drain,
             connect,
             disconnect,
             subscription,

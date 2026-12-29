@@ -18,6 +18,8 @@ export type Profile = {
   client: string;
   subs: { topic: string; qos: number }[];
   draft: Msg;
+  extras?: Msg[];
+  tab?: number;
 };
 export type Entry = Msg & {
   id: string;
@@ -34,10 +36,20 @@ export type Job = {
   at: number;
   limit: number;
   sent: number;
+  last_sent?: number;
+  bytes_sent?: number;
+  failures?: number;
   next: number;
   reason: string;
 };
-export type Packet = { id: string; time: number; dir: string; msg: Msg };
+export type Packet = {
+  id: string;
+  time: number;
+  dir: string;
+  msg: Msg;
+  count?: number;
+  first?: number;
+};
 export const uid = () => crypto.randomUUID();
 export const fresh = (): Msg => ({
   topic: "",
@@ -102,4 +114,45 @@ export function download(name: string, data: unknown) {
   a.download = name + ".json";
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+// Input rows arrive oldest first. Never mutate paused snapshots or open details.
+export function mergeHistory(
+  previous: Packet[],
+  incoming: Packet[],
+  gap = false,
+): Packet[] {
+  const rows = previous.slice().reverse();
+  for (const packet of incoming) {
+    const head = rows.at(-1),
+      a = head?.msg,
+      b = packet.msg;
+    if (
+      !gap &&
+      head &&
+      a &&
+      head.id === packet.id &&
+      head.dir === packet.dir &&
+      a.topic === b.topic &&
+      a.body === b.body &&
+      a.qos === b.qos &&
+      a.retain === b.retain &&
+      a.format === b.format
+    ) {
+      rows[rows.length - 1] = {
+        ...packet,
+        first: head.first ?? head.time,
+        count: (head.count ?? 1) + (packet.count ?? 1),
+      };
+    } else rows.push(packet);
+    gap = false;
+  }
+  let bytes = 0;
+  return rows
+    .reverse()
+    .slice(0, 1000)
+    .filter((p, i) => {
+      bytes += p.msg.body.length + p.msg.topic.length + 180;
+      return i === 0 || bytes <= 1500000;
+    });
 }

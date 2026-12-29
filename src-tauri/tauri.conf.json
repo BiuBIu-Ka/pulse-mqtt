@@ -1,6 +1,6 @@
 {
   "productName": "Pulse MQTT",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "identifier": "dev.pulse.mqtt",
   "build": {
     "beforeDevCommand": "npm run dev",
