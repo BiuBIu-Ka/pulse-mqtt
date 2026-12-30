@@ -1,4 +1,6 @@
 export type Msg = {
+  /** Local draft name. Excluded from wire messages by clean(). */
+  label?: string;
   topic: string;
   body: string;
   format: string;
@@ -43,6 +45,7 @@ export type Job = {
   reason: string;
 };
 export type Packet = {
+  timed?: boolean;
   id: string;
   time: number;
   dir: string;
@@ -133,6 +136,7 @@ export function mergeHistory(
       a &&
       head.id === packet.id &&
       head.dir === packet.dir &&
+      !!head.timed === !!packet.timed &&
       a.topic === b.topic &&
       a.body === b.body &&
       a.qos === b.qos &&

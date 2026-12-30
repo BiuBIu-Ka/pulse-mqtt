@@ -47,12 +47,28 @@ test("only consecutive identical packets merge across batches", () => {
   );
   for (const x of [
     { dir: "收" },
+    { timed: true },
     { id: "b" },
     { msg: { ...a.msg, qos: 2 } },
     { msg: { ...a.msg, retain: true } },
   ])
     assert.equal(mergeHistory(first, [{ ...a, ...x }]).length, 2);
   assert.equal(mergeHistory(first, [a], true).length, 2);
+  assert.equal(mergeHistory(first, [{ ...a, timed: false }])[0].count, 3);
+  assert.equal(
+    mergeHistory(
+      [],
+      [
+        { ...a, timed: true },
+        { ...a, timed: true },
+      ],
+    )[0].count,
+    2,
+  );
+  assert.equal(
+    clean({ ...a.msg, format: "Text", label: "draft" }).label,
+    undefined,
+  );
   assert.equal(mergeHistory([], Array(100000).fill(a))[0].count, 100000);
   assert.equal(
     mergeHistory(

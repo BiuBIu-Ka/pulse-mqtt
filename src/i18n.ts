@@ -2,7 +2,57 @@ import { ref } from "vue";
 export const languages = ["中文", "English", "日本語", "한국어"];
 export const lang = ref(Number(localStorage.getItem("pulse:lang")) || 0);
 const dict = new Map<string, string[]>(
-  `请选择导出的 JSON 数组|Select a JSON array|JSON 配列を選択|JSON 배열 선택
+  `设置|Settings|設定|설정
+浅色|Light|ライト|라이트
+深色|Dark|ダーク|다크
+跟随系统|System|システムに合わせる|시스템 설정
+窗口控制|Window controls|ウィンドウ操作|창 제어
+最小化|Minimize|最小化|최소화
+最大化|Maximize|最大化|최대화
+还原窗口|Restore window|元のサイズに戻す|창 복원
+关闭窗口|Close window|ウィンドウを閉じる|창 닫기
+隐藏到托盘|Hide to tray|トレイに格納|트레이로 숨기기
+取消|Cancel|キャンセル|취소
+退出|Quit|終了|종료
+退出 Pulse MQTT？|Quit Pulse MQTT?|Pulse MQTT を終了しますか？|Pulse MQTT를 종료할까요?
+退出会断开所有连接并停止定时发送。隐藏到托盘可让它们继续运行。|Quitting disconnects all brokers and stops scheduled messages. Hide to the tray to keep them running.|終了するとすべての接続と定期送信が停止します。続けるにはトレイに格納してください。|종료하면 모든 연결이 끊기고 예약 전송이 중지됩니다. 계속 실행하려면 트레이로 숨기세요.
+窗口操作失败|Window action failed|ウィンドウを操作できませんでした|창 작업 실패
+向左滚动草稿|Scroll drafts left|下書きを左にスクロール|초안을 왼쪽으로 스크롤
+向右滚动草稿|Scroll drafts right|下書きを右にスクロール|초안을 오른쪽으로 스크롤
+关于 Pulse MQTT|About Pulse MQTT|Pulse MQTT について|Pulse MQTT 정보
+开源 MQTT 桌面调试工具|Open-source desktop MQTT client|オープンソースの MQTT デスクトップクライアント|오픈 소스 MQTT 데스크톱 클라이언트
+开源地址|Source code|ソースコード|소스 코드
+复制开源地址|Copy repository URL|リポジトリの URL をコピー|저장소 주소 복사
+已复制开源地址|Repository URL copied|リポジトリの URL をコピーしました|저장소 주소를 복사했습니다
+作者|Author|作者|개발자
+开源协议|License|ライセンス|라이선스
+无法打开浏览器，请复制开源地址|Could not open browser. Copy the repository URL.|ブラウザーを開けません。リポジトリの URL をコピーしてください。|브라우저를 열 수 없습니다. 저장소 주소를 복사하세요.
+外观|Appearance|外観|화면 테마
+语言|Language|言語|언어
+消息布局|Message layout|表示形式|메시지 레이아웃
+紧凑模式|Compact|コンパクト|한 줄
+双行模式|Two lines|2 行|두 줄
+切换紧凑模式|Switch to compact view|コンパクト表示に切り替え|한 줄 보기로 전환
+切换双行模式|Switch to two lines|2 行表示に切り替え|두 줄 보기로 전환
+断开连接|Disconnect|切断|연결 해제
+切换连接|Switch connection|接続を切り替え|연결 전환
+连接信息|Connection details|接続情報|연결 정보
+连接时长|Connected for|接続時間|연결 시간
+实时流量|Live traffic|通信量|실시간 트래픽
+近 60 秒|Last 60 s|直近 60 秒|최근 60초
+定时|Timer|予約|예약
+复制内容|Copy payload|内容をコピー|내용 복사
+已复制消息内容|Payload copied|本文をコピーしました|메시지 내용 복사됨
+无法访问剪贴板|Clipboard unavailable|クリップボードを使用できません|클립보드를 사용할 수 없습니다
+调整发布区高度|Resize publisher|送信エリアの高さを変更|발행 영역 높이 조절
+重命名草稿|Rename draft|下書きの名前を変更|초안 이름 변경
+双击或按 F2 重命名|Double-click or press F2 to rename|ダブルクリックまたは F2 で名前変更|두 번 클릭 또는 F2로 이름 변경
+放大发布区|Expand publisher|送信エリアを拡大|발행 영역 확대
+还原发布区|Restore publisher|送信エリアを元に戻す|발행 영역 복원
+发往|To |送信先 |대상\u0020
+清除搜索|Clear search|検索をクリア|검색 지우기
+已发消息|Sent|送信|송신
+请选择导出的 JSON 数组|Select a JSON array|JSON 配列を選択|JSON 배열 선택
 本地存储已满，请导出并清理历史|Storage full. Export and clear history.|保存領域が不足しています|저장 공간 부족
 需要保留一个连接，请先清理关联任务和独立消息|Keep at least one profile and remove linked tasks and messages first.|接続を一つ残し、関連データを先に削除してください|연결 하나를 남기고 관련 작업과 메시지를 먼저 삭제하세요
 连接已存在|Connection exists|接続済み|이미 연결됨
@@ -99,7 +149,7 @@ WebSocket 路径|WebSocket path|WebSocket パス|WebSocket 경로
 本地时间|Local time|現地時間|현지 시간
 间隔（毫秒）|Interval (ms)|間隔（ミリ秒）|간격 (ms)
 发送次数（0 为不限）|Count (0 = unlimited)|回数（0 は無制限）|횟수 (0은 무제한)
-断线或休眠后暂停，需要手动恢复。关闭窗口后仍在托盘运行。|Resume manually after disconnect or sleep. Closing hides to tray.|切断・スリープ後は手動再開。閉じるとトレイで動作します。|연결 해제나 절전 후 수동으로 재개하세요. 창을 닫아도 계속 실행됩니다.
+断线或休眠后需手动恢复。隐藏到托盘后任务继续运行。|Resume manually after disconnect or sleep. Tasks continue in the tray.|切断・スリープ後は手動で再開してください。トレイ格納中もタスクは継続します。|연결 해제나 절전 후 수동으로 재개하세요. 트레이로 숨겨도 작업은 계속됩니다.
 启动任务|Start task|開始|작업 시작
 查看全部任务|All tasks|全タスク|전체 작업
 暂无任务。在发布区填写主题和内容后，选择「定时发送」。|No tasks. Use Schedule in the editor.|送信欄から予約してください。|발행 영역에서 예약하세요.

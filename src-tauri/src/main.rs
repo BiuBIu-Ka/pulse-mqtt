@@ -3,6 +3,36 @@ mod engine;
 use engine::*;
 use tauri::{menu::MenuBuilder, tray::TrayIconBuilder, Manager};
 struct TrayLabels([tauri::menu::MenuItem<tauri::Wry>; 3]);
+
+// The webview can open only these project pages, never a caller-supplied URL.
+#[tauri::command]
+async fn open_project(page: &str) -> Result<(), String> {
+    let url = match page {
+        "repository" => "https://github.com/BiuBIu-Ka/pulse-mqtt",
+        "author" => "https://github.com/BiuBIu-Ka",
+        "license" => "https://github.com/BiuBIu-Ka/pulse-mqtt/blob/main/LICENSE",
+        _ => return Err("Unknown project page".into()),
+    };
+    #[cfg(target_os = "windows")]
+    let mut browser = {
+        let mut command = tokio::process::Command::new("rundll32.exe");
+        command
+            .arg("url.dll,FileProtocolHandler")
+            .creation_flags(0x08000000);
+        command
+    };
+    #[cfg(target_os = "macos")]
+    let mut browser = tokio::process::Command::new("open");
+    #[cfg(target_os = "linux")]
+    let mut browser = tokio::process::Command::new("xdg-open");
+    let status = browser.arg(url).status().await.map_err(|e| e.to_string())?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err("Could not open project page".into())
+    }
+}
+
 #[tauri::command]
 fn language(items: tauri::State<TrayLabels>, labels: [String; 3]) -> Result<(), String> {
     for (item, label) in items.0.iter().zip(labels) {
@@ -44,15 +74,9 @@ fn main() {
             run_clock(app.handle().clone(), app.state::<Engine>().inner().clone());
             Ok(())
         })
-        .on_window_event(|window, event| {
-            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                if window.hide().is_ok() {
-                    api.prevent_close()
-                }
-            }
-        })
         .invoke_handler(tauri::generate_handler![
             language,
+            open_project,
             drain,
             connect,
             disconnect,

@@ -10,32 +10,37 @@
   <a href="https://github.com/BiuBIu-Ka/pulse-mqtt/actions/workflows/package.yml"><img alt="Packaging" src="https://github.com/BiuBIu-Ka/pulse-mqtt/actions/workflows/package.yml/badge.svg"></a>
 </p>
 
-<p align="center"><a href="README.en.md">English</a> · <a href="#获取应用">获取应用</a> · <a href="#开始调试">快速上手</a> · <a href="CONTRIBUTING.md">参与开发</a></p>
+<p align="center"><a href="README.en.md">English</a> · <a href="https://github.com/BiuBIu-Ka/pulse-mqtt/releases/latest">下载最新版</a> · <a href="#开始调试">快速上手</a> · <a href="CHANGELOG.md">更新记录</a> · <a href="CONTRIBUTING.md">参与开发</a></p>
 
-![Windows 桌面实测，订阅 pulse/# 并查看 pulse/status 收发记录](docs/images/workspace.png)
+![浅色工作区，使用示例数据展示紧凑消息列表和三个发布标签](docs/images/workspace.png)
 
-## 新版工作区
+[深色双行视图](docs/images/workspace-dark.png) · [多连接与多标签](docs/images/many-topics.png) · [Windows 本地 MQTT 收发实测](docs/images/live.png)
 
-在左下角选择中文、English、日本語或 한국어。发布区的 **+** 会为当前连接新建独立草稿，切换标签会保留主题、正文、格式、QoS 和 Retain。定时任务使用启动时的消息副本。
+## 工作区与快捷键
 
-打开「定时任务」查看提交次数、失败次数、累计正文大小和上次及下次提交时间。连续相同的消息显示重复次数，其他记录插入后重新计数。例如 A、A、B、A 显示为 A ×2、B、A。
+- 拖动顶栏空白处可移动窗口，双击可最大化或还原。右上角只保留最小化、最大化或还原、关闭三个按钮。**F11** 切换全屏，**Esc** 优先收起弹窗或放大的编辑器。
+- 左下角可以切换浅色、深色或跟随系统，也可选择中文、English、日本語或 한국어。
+- 消息列表默认紧凑。点击暂停按钮左侧的布局图标切换双行，列表会保留筛选条件。按 **/** 搜索，点击记录查看完整报文。主题和消息布局会在下次打开时恢复。
+- 发布区的 **+** 为当前连接新建独立草稿。双击标签或按 **F2** 重命名，切换标签会保留主题、正文、格式、QoS 和 Retain。拖动中间分隔条调整高度，双击还原。定时任务使用启动时的消息副本。
+- 左下角曲线按当前连接展示最近 60 秒每秒收发条数。计数发生在消息合并和显示队列限流前。发送数按客户端成功提交统计，设备回执需另行核对。
+- 连接、订阅和消息列表分别滚动。窗口较矮时，左下角保留实时收发速率。发布标签放不下时可用两侧箭头、滚轮或触控板横滑浏览。标签获得焦点后可用方向键切换，Home 和 End 跳到首尾。
+- 从侧栏底部的信息图标或设置进入[关于 Pulse MQTT](docs/images/about.png)，可以复制项目地址，打开 [GitHub 仓库](https://github.com/BiuBIu-Ka/pulse-mqtt)、作者主页或 MIT 许可证。
+
+打开「定时任务」查看提交次数、失败次数、累计正文大小和上次及下次提交时间。定时发送的消息带时钟标记。连续相同的消息按来源分别显示重复次数，其他记录插入后重新计数。例如 A、A、B、A 显示为 A ×2、B、A。
 
 高频调试时，客户端约每 120 毫秒拉取一批记录。待显示队列最多容纳 512 条或约 2 MiB，超限时跳过较早的显示记录并提示数量。历史最多保留 1,000 行，同时受正文容量限制。任务统计独立于显示队列。
 
 ## 获取应用
 
-[下载已发布的稳定版](https://github.com/BiuBIu-Ka/pulse-mqtt/releases/latest)。以上新版功能请使用 main 分支最新构建，首版 v0.1.0 不包含这些功能。
-
-
-从 [GitHub Actions](https://github.com/BiuBIu-Ka/pulse-mqtt/actions/workflows/package.yml) 选择成功的构建，在 **Artifacts** 下下载对应平台的压缩包。下载构建产物需要登录 GitHub。也可以[从源码构建](#开发与打包)。
+打开 [GitHub Releases](https://github.com/BiuBIu-Ka/pulse-mqtt/releases/latest)，在 **Assets** 中选择适合系统的安装包。可用同一版本的 `SHA256SUMS.txt` 核对下载文件。
 
 | 平台 | 构建格式 | 说明 |
 | --- | --- | --- |
-| Windows x64 | EXE / MSI | 已在 Windows 上验证客户端收发。|
-| macOS | DMG | 工作流面向 Intel 和 Apple Silicon，尚未实机验证。|
-| Linux x64 | AppImage / DEB | 工作流使用 Ubuntu 22.04，尚未实机验证。|
+| Windows x64 | EXE / MSI | 一般选 `setup.exe`，使用 Windows Installer 时选 MSI。 |
+| macOS | DMG | 通用安装包，适用于 Apple Silicon 和 Intel。 |
+| Linux x64 | AppImage / DEB | AppImage 添加执行权限后可直接运行，Debian 和 Ubuntu 可选择 DEB。 |
 
-目前的打包流程未配置发行签名或 macOS 公证。
+目前的打包流程未配置发行签名或 macOS 公证。桌面端运行测试在 Windows 上完成。开发版可从 [GitHub Actions](https://github.com/BiuBIu-Ka/pulse-mqtt/actions/workflows/package.yml) 的 **Artifacts** 获取，也可以[从源码构建](#开发与打包)。
 
 ## 可以用它做什么
 
@@ -70,7 +75,7 @@ Pulse MQTT 是客户端。请先准备一个有权访问的 MQTT Broker。以下
 2. 点击「添加订阅」，输入 pulse/#。在发布区输入 pulse/status，选 JSON 并填入 `{"value":42}`，点「发送」或按 Ctrl + Enter。在有读写权限的服务器上可看到收发记录。点击记录查看详情或填回发布区。HEX 示例为 `01 02 FF`。
 3. 点击「存为常用」，选择当前连接独立库或全局库。也可在消息库直接新建。发送前核对目标连接。导出范围为当前库的筛选结果，导入 JSON 数组会追加到当前库。历史导入导出针对当前连接。
 4. 用「定时发送」选择循环间隔与次数，次数 0 表示不限，或指定本地时间单次发送。首条循环消息在一个间隔后提交。任务固定到创建时的连接和消息副本。切换当前连接不改变已启动的任务。
-5. 关闭窗口隐藏到托盘。托盘菜单可显示窗口、暂停所有任务或彻底退出。Linux 桌面需支持 AppIndicator。彻底退出停止所有任务，重新启动后手动恢复。
+5. 按 **Ctrl + Shift + H** 或在设置里选「隐藏到托盘」可保持连接和定时任务。点右上角关闭时，若有连接或运行中的任务，可选择隐藏、退出或取消；空闲时直接退出。托盘菜单可显示窗口、暂停所有任务或彻底退出。Linux 桌面需支持 AppIndicator。退出会停止所有任务，重新启动后手动恢复。
 
 ## 运行边界
 
@@ -104,7 +109,9 @@ npm run tauri dev
 
 - `npm test` 检查配置隔离与有效负载。运行 `cargo test --manifest-path src-tauri/Cargo.toml` 检查定时及消息规则。
 - `npm run build` 运行 Vue 类型检查和前端构建。
-- 开启 `npm run dev` 后，在装有 Chrome 的环境运行 `npm run test:screens`，查看 screens 下的桌面及窄屏截图。
+- 在 Windows 上启动前端并编译调试版后，运行 `npm run test:window` 检查原生窗口操作。环境变量 `PULSE_EXE` 可指定独立运行的 Windows 构建，此时无需启动开发服务器。
+- 启动前端后运行 `npm run test:overflow`，在临时浏览器中用 48 个连接、120 条订阅、40 个草稿和 1,000 条历史消息检查滚动范围。
+- 开启 `npm run dev` 后，在装有 Chrome 的环境运行 `npm run test:screens`，查看 screens 下的桌面及窄屏截图。运行 `npm run test:workspace` 可使用模拟收发数据检查双主题和两种消息布局。
 - Windows 桌面集成测试需要 Node、OpenSSL、WebView2 和运行中的前端。执行 `cargo build --manifest-path src-tauri/Cargo.toml` 后运行 `npm run test:desktop`。测试单独启动桌面程序、临时 WebView 用户目录和本地测试服务，用 Aedes 验证订阅回显和断线暂停，再用 mqtt-packet 回显端点验证两种版本与四种传输的组合。临时证书仅在子进程设置。
 
 ## 参与和许可

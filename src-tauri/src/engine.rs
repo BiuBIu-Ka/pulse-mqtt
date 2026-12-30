@@ -2,7 +2,7 @@ use rumqttc::{self as mqtt, v5, Transport};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
-    collections::HashMap,
+    collections::{HashMap, VecDeque},
     sync::{Arc, Mutex},
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
@@ -215,7 +215,7 @@ impl Data {
                     } else {
                         j.message.body.len() as u64
                     };
-                    self.feed.push(&j.target, "发", &j.message);
+                    self.feed.push(&j.target, Source::Timed, &j.message);
                 }
                 Err(e) => {
                     j.failures += 1;
@@ -228,14 +228,50 @@ impl Data {
         }
     }
 }
+enum Source {
+    Incoming,
+    Manual,
+    Timed,
+}
+#[derive(Serialize)]
+struct Packet {
+    id: String,
+    dir: &'static str,
+    time: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    timed: Option<bool>,
+    msg: Message,
+    size: usize,
+}
+#[derive(Default)]
+struct Counts {
+    received: u64,
+    sent: u64,
+}
 #[derive(Default)]
 struct Feed {
-    packets: std::collections::VecDeque<Value>,
+    packets: VecDeque<Packet>,
+    traffic: HashMap<String, Counts>,
     size: usize,
     skipped: u64,
 }
 impl Feed {
-    fn push(&mut self, id: &str, dir: &str, m: &Message) {
+    fn push(&mut self, id: &str, source: Source, m: &Message) {
+        // Count messages independently of the bounded display queue.
+        let counts = match self.traffic.get_mut(id) {
+            Some(counts) => counts,
+            None => self.traffic.entry(id.to_owned()).or_default(),
+        };
+        let dir = match source {
+            Source::Incoming => {
+                counts.received += 1;
+                "收"
+            }
+            Source::Manual | Source::Timed => {
+                counts.sent += 1;
+                "发"
+            }
+        };
         let bytes = m.body.len() + m.topic.len() + id.len() + 128;
         const MAX: usize = 2 * 1024 * 1024;
         if bytes > MAX {
@@ -244,22 +280,56 @@ impl Feed {
         }
         while self.packets.len() >= 512 || self.size + bytes > MAX {
             if let Some(v) = self.packets.pop_front() {
-                self.size -= v["size"].as_u64().unwrap() as usize;
+                self.size -= v.size;
                 self.skipped += 1;
             }
         }
         self.size += bytes;
-        self.packets
-            .push_back(json!({"id":id,"dir":dir,"time":now(),"msg":m,"size":bytes}));
+        self.packets.push_back(Packet {
+            id: id.to_owned(),
+            dir,
+            time: now(),
+            timed: matches!(source, Source::Timed).then_some(true),
+            msg: m.clone(),
+            size: bytes,
+        });
+    }
+    fn into_batch(self, progress: Vec<Value>) -> Batch {
+        let traffic = self.traffic.into_iter().map(|(id, counts)| {
+            json!({ "id": id, "received": counts.received, "sent": counts.sent })
+        }).collect();
+        Batch {
+            packets: self.packets,
+            skipped: self.skipped,
+            progress,
+            traffic,
+        }
     }
 }
+#[derive(Serialize)]
+pub struct Batch {
+    packets: VecDeque<Packet>,
+    skipped: u64,
+    progress: Vec<Value>,
+    traffic: Vec<Value>,
+}
 #[tauri::command]
-pub fn drain(e: State<Engine>) -> Value {
+pub fn drain(e: State<Engine>) -> Batch {
     let mut d = e.0.lock().unwrap();
     let feed = std::mem::take(&mut d.feed);
-    let progress:Vec<_>=d.jobs.values().filter(|j|j.reason.is_empty()).map(|j|json!({"id":j.id,"last_sent":j.last_sent,"sent":j.sent,"next":j.next,"bytes_sent":j.bytes_sent})).collect();
+    let progress = d
+        .jobs
+        .values()
+        .filter(|j| j.reason.is_empty())
+        .map(|j| {
+            json!({
+                "id": j.id, "last_sent": j.last_sent, "sent": j.sent,
+                "next": j.next, "bytes_sent": j.bytes_sent
+            })
+        })
+        .collect();
     drop(d);
-    json!({"packets":feed.packets,"skipped":feed.skipped,"progress":progress})
+    feed.into_batch(progress)
 }
 pub fn run_clock(app: AppHandle, e: Engine) {
     tauri::async_runtime::spawn(async move {
@@ -325,7 +395,7 @@ pub fn publish(e: State<Engine>, id: String, message: Message) -> Result<(), Str
         .and_then(|s| s.client.as_ref())
         .ok_or("未连接")?;
     c.send(&message)?;
-    d.feed.push(&id, "发", &message);
+    d.feed.push(&id, Source::Manual, &message);
     Ok(())
 }
 #[tauri::command]
@@ -406,7 +476,7 @@ pub async fn connect(app: AppHandle, e: State<'_, Engine>, profile: Profile) -> 
  Ok(Event::Incoming(Incoming::Publish(m)))=>{
  let topic=String::from_utf8_lossy(m.topic.as_ref());
  let (format,body)=match std::str::from_utf8(&m.payload){Ok(t) if !t.contains('\0')=>(if serde_json::from_str::<Value>(t).is_ok(){"JSON"}else{"Text"},t.to_owned()),_=>("HEX",hex::encode(&m.payload))};
- engine.0.lock().unwrap().feed.push(&p.id,"收",&Message{topic:topic.into_owned(),body,format:format.into(),qos:m.qos as u8,retain:m.retain});
+ engine.0.lock().unwrap().feed.push(&p.id,Source::Incoming,&Message{topic:topic.into_owned(),body,format:format.into(),qos:m.qos as u8,retain:m.retain});
  },
  Ok(Event::Incoming(Incoming::SubAck(ack)))=>{
  for code in ack.return_codes {
@@ -472,15 +542,49 @@ mod tests {
         let mut m = job().message;
         for n in 0..10000 {
             m.body = n.to_string();
-            f.push("x", "发", &m)
+            f.push("x", Source::Manual, &m)
         }
         assert_eq!(f.skipped, 9488);
         assert_eq!(f.packets.len(), 512);
-        assert_eq!(f.packets.back().unwrap()["msg"]["body"], "9999");
+        assert_eq!(f.packets.back().unwrap().msg.body, "9999");
+        assert_eq!(f.traffic["x"].sent, 10000);
         m.body = "x".repeat(1024 * 1024);
-        f.push("x", "发", &m);
-        f.push("x", "发", &m);
+        f.push("x", Source::Manual, &m);
+        f.push("x", Source::Manual, &m);
         assert_eq!(f.packets.len(), 1);
+        assert_eq!(f.traffic["x"].sent, 10002);
+    }
+    #[test]
+    fn traffic_is_per_connection_and_clears_with_each_drain() {
+        let mut f = Feed::default();
+        let mut m = job().message;
+        f.push("a", Source::Manual, &m);
+        f.push("a", Source::Timed, &m);
+        f.push("a", Source::Incoming, &m);
+        m.body = "x".repeat(2 * 1024 * 1024);
+        f.push("b", Source::Incoming, &m);
+        let batch = std::mem::take(&mut f).into_batch(vec![]);
+        assert_eq!(batch.skipped, 1);
+        assert_eq!(batch.traffic.len(), 2);
+        assert!(batch
+            .traffic
+            .contains(&json!({"id":"a","received":1,"sent":2})));
+        assert!(batch
+            .traffic
+            .contains(&json!({"id":"b","received":1,"sent":0})));
+        let data = serde_json::to_value(batch).unwrap();
+        let rows = data["packets"].as_array().unwrap();
+        assert_eq!(rows.len(), 3);
+        assert_eq!(rows[0]["dir"], "发");
+        assert_eq!(rows[1]["dir"], "发");
+        assert_eq!(rows[2]["dir"], "收");
+        assert!(rows[0].get("timed").is_none());
+        assert_eq!(rows[1]["timed"], true);
+        assert!(rows[2].get("timed").is_none());
+        let empty = f.into_batch(vec![]);
+        assert!(empty.traffic.is_empty());
+        assert!(empty.packets.is_empty());
+        assert_eq!(empty.skipped, 0);
     }
     #[test]
     fn restart_skips_backlog() {

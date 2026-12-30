@@ -47,6 +47,18 @@ try {
   const click = (name) =>
     page.getByRole("button", { name, exact: true }).first().click();
   const fill = (s, v) => page.getByLabel(s, { exact: true }).fill(v);
+  const headerShot = async (mode) => {
+    const { width, height } = await page
+      .locator(".shell")
+      .evaluate((shell) => ({
+        width: shell.clientWidth,
+        height: shell.querySelector("main > header").offsetHeight,
+      }));
+    await page.screenshot({
+      path: "screens/desktop-" + mode + "-header.png",
+      clip: { x: 0, y: 0, width, height },
+    });
+  };
   await click("配置连接");
   await fill("主机", "127.0.0.1");
   await fill("端口", String(port));
@@ -71,8 +83,28 @@ try {
   await page.getByText("已完成", { exact: true }).waitFor();
   await wait(350);
   assert.equal(received, 4);
+  assert.equal(await page.locator(".packet .timed").count(), 3);
+  assert.equal(await page.locator(".feed.detail-mode").count(), 0);
   await click("关闭");
+  await page.locator('button[data-mode="light"]').click();
+  await headerShot("light");
   await page.screenshot({ path: "screens/desktop-live.png" });
+  await click("关闭窗口");
+  await page.locator("dialog.quit-prompt[open]").waitFor();
+  await page.keyboard.press("Escape");
+  await page.locator("dialog.quit-prompt").waitFor({ state: "hidden" });
+  await page.getByText("已连接", { exact: true }).waitFor();
+  console.log("Connected session protected on close OK");
+  await page.locator('button[data-mode="dark"]').click();
+  await page.locator(".density").click();
+  await page
+    .locator('html[data-theme="dark"] .feed.detail-mode .packet')
+    .first()
+    .waitFor();
+  await headerShot("dark");
+  await page.screenshot({ path: "screens/desktop-dark.png" });
+  await page.locator(".density").click();
+  await page.locator('button[data-mode="light"]').click();
   await click("定时发送");
   await fill("发送次数（0 为不限）", "0");
   await click("启动任务");
@@ -113,6 +145,40 @@ try {
   await click("关闭");
   await click("断开");
   await matrix(page);
+
+  // Hiding the window must keep Rust's scheduler and the broker session alive.
+  await page.locator('main header button[title="编辑连接"]').click();
+  await page.getByLabel("传输协议").selectOption("tcp");
+  await page.getByLabel("MQTT 版本").selectOption("3.1.1");
+  await fill("端口", String(port));
+  await click("保存连接");
+  await click("连接");
+  await page.getByText("已连接", { exact: true }).waitFor();
+  await click("定时发送");
+  await page.locator(".drawer select").selectOption({ label: "循环发送" });
+  await fill("间隔（毫秒）", "250");
+  await fill("发送次数（0 为不限）", "0");
+  await click("启动任务");
+  await page
+    .locator(".drawer")
+    .getByText("运行中", { exact: true })
+    .first()
+    .waitFor();
+  await click("关闭窗口");
+  await page.locator(".quit-prompt[open]").waitFor();
+  await click("隐藏到托盘");
+  await page.waitForFunction(
+    async () =>
+      !(await window.__TAURI_INTERNALS__.invoke("plugin:window|is_visible", {
+        label: "main",
+      })),
+    null,
+    { polling: 100 },
+  );
+  const atHide = received;
+  for (let i = 0; i < 30 && received < atHide + 3; i++) await wait(100);
+  assert(received >= atHide + 3, "Scheduled messages stopped in tray");
+  console.log("Scheduled messages received while hidden OK");
 } catch (e) {
   console.error(
     e,

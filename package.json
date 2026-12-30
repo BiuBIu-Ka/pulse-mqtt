@@ -9,6 +9,9 @@
     "tauri": "tauri",
     "test": "node --experimental-strip-types --test tests/model.test.mjs",
     "test:desktop": "node tests/desktop.mjs",
+    "test:window": "node tests/window.mjs",
+    "test:overflow": "node tests/overflow.mjs",
+    "test:workspace": "node tests/workspace.mjs",
     "test:screens": "node tests/screens.mjs",
     "package": "tauri build"
   },
